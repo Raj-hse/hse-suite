@@ -2419,7 +2419,13 @@ const QUOTES_DEF=[
 const quotes=()=>{const q=(S.brand&&S.brand.quotes)||[];return q.length?q:QUOTES_DEF};
 const dayIdx=()=>{const d=new Date(),s=new Date(d.getFullYear(),0,0);return Math.floor((d-s)/864e5)};
 /* opening music: original short motif made in the browser (no audio file) */
-let JCTX=null,JPLAYED=false;
+let JCTX=null,JPLAYED=false,JWANT=false;
+/* iPhone: follow the silent switch (muted phone = no music) */
+try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}
+/* phones only allow sound after the first touch: unlock audio on the very first touch anywhere, then play if the opening screen asked for it */
+(function(){const un=()=>{try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;JCTX=JCTX||new AC();const b=JCTX.createBuffer(1,1,22050),src=JCTX.createBufferSource();src.buffer=b;src.connect(JCTX.destination);src.start(0);JCTX.resume&&JCTX.resume().then(()=>{if(JWANT&&!JPLAYED)playJingle()}).catch(()=>{})}catch(e){}
+ ["pointerdown","touchstart","keydown"].forEach(ev=>document.removeEventListener(ev,un,true))};
+ ["pointerdown","touchstart","keydown"].forEach(ev=>document.addEventListener(ev,un,{capture:true,passive:true}))})();
 async function playJingle(){try{if(JPLAYED)return true;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;JCTX=JCTX||new AC();if(JCTX.state!=="running"){try{await Promise.race([JCTX.resume(),new Promise(r=>setTimeout(r,400))])}catch(e){}if(JCTX.state!=="running")return false}if(JPLAYED)return true;JPLAYED=true;
  const c=JCTX,t0=c.currentTime+.05,out=c.createGain();out.gain.setValueAtTime(0,t0);out.gain.linearRampToValueAtTime(.22,t0+.4);out.gain.setValueAtTime(.22,t0+6.2);out.gain.linearRampToValueAtTime(0,t0+7.6);
  const comp=c.createDynamicsCompressor();out.connect(comp);comp.connect(c.destination);
@@ -2447,17 +2453,17 @@ function showSplash(br){try{br=br||{};if(window.__splash||br.splash===false)retu
  <div class="spc"><div class="sporb"><div class="spring">${RING.map(([t,h],i)=>`<span style="--i:${i}" class="${h.startsWith("<img")?"rapp":""}" title="${t}">${h}</span>`).join("")}</div><div class="splogo"><img id="spLogo" alt="DOPET"></div><div class="sppulse"></div></div>
  <h1 class="sptitle"><b>HSE</b> Suite</h1><p class="spsub"><span>Health.</span> <span class="g">Safety.</span> <span>Environment.</span> <span class="g">Excellence.</span></p>
  <figure class="spq"><span class="spql">Today's HSE thought</span><blockquote id="spQ"></blockquote></figure>
- <div class="spbar"><i></i></div><div class="spbtns"><button class="spgo" id="spGo">Enter HSE Suite ›</button>${br.music===false?"":`<button class="spsnd" id="spSnd" aria-label="Play opening music">🔊 Play music</button>`}</div></div>`;
+ <div class="spbar"><i></i></div><div class="spbtns"><button class="spgo" id="spGo">Enter HSE Suite ›</button></div></div>`;
  document.body.appendChild(el);
  const q=(br.quotes&&br.quotes.length)?br.quotes:QUOTES_DEF;document.getElementById("spQ").textContent=q[dayIdx()%q.length];
  const lg=document.getElementById("spLogo");lg.src=br.logo||LOGO_TC;
- const close=()=>{if(!el.isConnected)return;el.classList.add("out");setTimeout(()=>{el.remove();fabIntro()},600)};
+ const close=()=>{JWANT=false;if(!el.isConnected)return;el.classList.add("out");setTimeout(()=>{el.remove();fabIntro()},600)};
  let tmr=null;const arm=ms=>{clearTimeout(tmr);tmr=setTimeout(close,ms)};
- const snd=document.getElementById("spSnd"),music=br.music!==false;
- const tryPlay=()=>{if(!music)return;playJingle().then(ok=>{if(ok){if(snd&&snd.isConnected)snd.remove();if(el.isConnected)arm(7800)}})};
+ const music=br.music!==false;JWANT=music;
+ const tryPlay=()=>{if(!music)return Promise.resolve(false);return playJingle().then(ok=>{if(ok&&el.isConnected)arm(7800);return ok})};
  if(music){setTimeout(tryPlay,150)}
- if(snd)snd.onclick=e=>{e.stopPropagation();tryPlay()};
- document.getElementById("spGo").onclick=e=>{e.stopPropagation();tryPlay();close()};el.addEventListener("click",e=>{if(e.target.id!=="spGo"&&e.target.id!=="spSnd"&&el.classList.contains("ready"))close()});
+ document.getElementById("spGo").onclick=e=>{e.stopPropagation();tryPlay();close()};
+ el.addEventListener("click",e=>{if(e.target.id==="spGo")return;if(music&&!JPLAYED){tryPlay();return}if(el.classList.contains("ready"))close()});
  setTimeout(()=>el.classList.add("ready"),1200);arm(6500)}catch(e){}}
 
 /* editable page headings */
