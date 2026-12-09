@@ -2119,7 +2119,15 @@ async function dxPdf(){const el=$("#dexec");if(el)await elPdf(el,`DOPET HSE Mana
 /* ---------- file downloads (artifact "downloads" capability, with a plain-link fallback) ---------- */
 let DLNS=null;try{if(window.claude&&window.claude.use)window.claude.use("downloads").then(d=>{DLNS=d}).catch(()=>{})}catch(e){}
 async function saveFile(filename,blob){
- if(DLNS){try{await DLNS.save({filename,data:blob});toast("Saved: "+filename);return true}catch(e){if(e&&e.code==="declined"){toast("Download cancelled");return false}if(e&&e.code==="rate_limited"){toast("Please wait a moment and try again");return false}if(e&&e.code==="host_unavailable"){toast("This app can't save files. Open HSE Suite in a browser or on a computer to download.");return false}}}
+ if(!DLNS&&window.claude&&typeof window.claude.use==="function"){try{DLNS=await Promise.race([window.claude.use("downloads"),new Promise(ok=>setTimeout(()=>ok(null),8000))])}catch(e){DLNS=null}}
+ if(DLNS){try{await DLNS.save({filename,data:blob});toast("Saved: "+filename);return true}catch(e){const c=e&&e.code;
+   if(c==="declined"){toast("Download cancelled");return false}
+   if(c==="rate_limited"){toast("Please wait a moment and try again");return false}
+   if(c==="host_unavailable"){toast("This Claude app can't save files. Open HSE Suite in a browser (Chrome) or on a computer to download.");return false}
+   if(c==="rejected_extension"||c==="extension_not_enabled"){toast("This file type can't be saved here.");return false}
+   if(c==="too_large"){toast("The file is too large to save here.");return false}
+   toast("The file could not be saved here ("+(c||"unavailable")+"). Try in Chrome or on a computer.");return false}}
+ if(window.claude&&typeof window.claude.use==="function"){toast("Downloads are not available in this view. Open HSE Suite in Chrome or on a computer.");return false}
  const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast("Downloaded: "+filename);return true}
 const loadJs=(src,test)=>test()?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("Could not load the download tool. Check your internet connection."));document.head.appendChild(s)});
 async function snapEl(el,wide){await loadJs("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js",()=>window.html2canvas);const breaks=[],SC=el.offsetHeight>5000?1.2:el.offsetHeight>2500?1.5:2;
@@ -2259,8 +2267,7 @@ function chkSection(){if(!isAdm())return "";const I=S.imports||{},mo=TODAY.slice
 /* ---------- Backup & restore (test version keeps data on this device) ---------- */
 const bkAge=()=>S.lastBackup?daysBetween(S.lastBackup.slice(0,10),TODAY):null;
 function bkChip(){if(!can("backup","view"))return "";const a=bkAge();if(a!=null&&a<7)return "";return `<button class="bkchip" data-act="bkNow">⚠ ${a==null?"No backup yet":"Last backup "+a+" days ago"} · Back up now</button>`}
-async function bkNow(){if(!can("backup","view")){toast("Backup is not enabled for your role");return}toast("Preparing backup…");try{const txt=JSON.stringify({app:"HSE Suite",ver:"1.0",at:new Date().toISOString(),by:S.meU||S.me,S:{...S,trn:S.trn||TRD||null,qereg:S.qereg||QER||null}});let blob,name=`HSE Suite backup ${TODAY}`;
- if(window.CompressionStream){blob=await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream("gzip"))).blob();name+=".hsebak"}else{blob=new Blob([txt],{type:"application/json"});name+=".json"}
+async function bkNow(){if(!can("backup","view")){toast("Backup is not enabled for your role");return}toast("Preparing backup…");try{const txt=JSON.stringify({app:"HSE Suite",ver:"1.0",at:new Date().toISOString(),by:S.meU||S.me,S:{...S,trn:S.trn||TRD||null,qereg:S.qereg||QER||null}});const blob=new Blob([txt],{type:"application/json"}),name=`HSE Suite backup ${TODAY}.json`;
  if(await saveFile(name,blob)){S.lastBackup=new Date().toISOString();save();route()}}catch(e){toast(e.message||"Backup failed")}}
 let BKR=null;
 async function bkRead(file){const pv=$("#bkPrev"),go=$("#bkGo");go.disabled=true;BKR=null;pv.textContent="Reading "+file.name+"…";
@@ -2270,7 +2277,7 @@ async function bkRead(file){const pv=$("#bkPrev"),go=$("#bkGo");go.disabled=true
 function bkPanel(){if(!can("backup","view"))return "";const a=bkAge();
  return `<div class="panel" style="grid-column:1/-1"><div class="ph"><div><h2>Backup &amp; restore</h2><p class="note">Your data is shared with the team through HSE Suite and also kept in this browser. Download a backup file weekly (or after big changes) and keep it on OneDrive. Restore it on any computer if ever needed.</p></div></div>
  <div class="bkrow"><div><span class="lbl">Last backup</span><b class="${a==null||a>=7?"err":""}">${S.lastBackup?new Date(S.lastBackup).toLocaleString()+` (${a} days ago)`:"Never"}</b></div><button class="btn primary" data-act="bkNow">⬇ Download full backup</button></div>
- <div class="row2" style="margin-top:12px"><div class="f"><label class="lbl" for="bkFile">Restore from a backup file (.hsebak or .json)</label><input type="file" id="bkFile" accept=".hsebak,.json,application/json,application/gzip"></div><div class="note" id="bkPrev" style="align-self:end">No file selected.</div></div>
+ <div class="row2" style="margin-top:12px"><div class="f"><label class="lbl" for="bkFile">Restore from a backup file (.json, or an older .hsebak)</label><input type="file" id="bkFile" accept=".hsebak,.json,application/json,application/gzip"></div><div class="note" id="bkPrev" style="align-self:end">No file selected.</div></div>
  <div class="btns"><button class="btn danger" data-act="bkGo" id="bkGo" disabled>Restore this backup</button></div></div>`}
 
 /* ---------- links to pages the viewer can't open: shown as plain cards (no blink, no jump) ---------- */
