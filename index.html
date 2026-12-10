@@ -610,7 +610,7 @@ function seedData(){
  for(let i=0;i<22;i++){const src=pick(srcs);const ref=src==="Incident"?pick(inc.slice(0,25)).id:src==="HSE MOM"?"MOM-Nov-26":src.slice(0,3).toUpperCase()+"-"+(100+i);const off=Math.floor(rnd()*50)-30;const due=addDays(TODAY,off);const st=i<8?"Closed":pick(["Open","In Progress","Open"]);acts.push({id:"ACT-"+String(i+1).padStart(3,"0"),source:src,ref,desc:descs[i%descs.length],owner:pick(people),dept:pick(depts),due,status:st,closedOn:st==="Closed"?addDays(due,-2):""})}
  return{brand:{company:"DOPET",project:"EPIC BMS-1 · Mesaieed Refinery",title:"HSE Dashboard",subtitle:"Health. Safety. Environment. Excellence.",logo:"",primary:"#0b2a4a",accent:"#16a34a",links:{obs:"https://claude.ai/artifact/Fg4RyPqWAu7dEKV9WT3csm",lib:"https://raj-hse.github.io/mini-hse-library/",jha:"",kpi:""}},
  lists:{types:Object.keys(TYPE_COL),locations:locs,departments:depts},
- access:{"Admin":{dashboard:"approve",incidents:"approve",actions:"approve",settings:"approve"},"HSE Manager":{dashboard:"view",incidents:"approve",actions:"approve",settings:"none"},"Safety Officer":{dashboard:"view",incidents:"edit",actions:"edit",settings:"none"},"Viewer":{dashboard:"view",incidents:"view",actions:"view",settings:"none"}},
+ access:{"Admin":{dashboard:"approve",incidents:"approve",actions:"approve",settings:"approve"},"HSE Manager":{dashboard:"view",incidents:"approve",actions:"approve",settings:"none"},"Safety Officer":{dashboard:"view",incidents:"none",nearmiss:"none",actions:"edit",rollcall:"none",dopetdash:"none",qedash:"none",settings:"none"},"Viewer":{dashboard:"view",incidents:"view",actions:"view",rollcall:"none",dopetdash:"none",qedash:"none",settings:"none"}},
  users:[{name:"Raj Kumar Eakambram",email:"",role:"Admin"},{name:"HSE Manager (sample)",email:"",role:"HSE Manager"},...people.map(p=>({name:p,email:"",role:"Safety Officer"})),{name:"Client representative (sample)",email:"",role:"Viewer"}],
  incidents:inc,actions:acts,me:"Admin"}
 }
@@ -630,7 +630,8 @@ const fbar=(label,clr)=>`<div class="fbar"><span>Showing: <b>${esc(label)}</b></
 const ACC_PAR={qedash:"reports",nearmiss:"incidents","rec-obs":"records","rec-insp":"records","rec-att":"records",rollcall:"records",feed:"records",dopetdash:"reports"};
 const ACC_OPT=[["export","Download pages (PDF / image / Excel)"],["medical","Medical details (fitness status)"],["import","Import Excel files (training, KPI, tracker)"],["backup","Backup &amp; restore data"]];
 const ACC_OPT_DEF={export:{"HSE Manager":"view","Safety Officer":"none","Viewer":"none"},medical:{"HSE Manager":"view","Safety Officer":"none","Viewer":"none"},import:{"HSE Manager":"none","Safety Officer":"none","Viewer":"none"},backup:{"HSE Manager":"none","Safety Officer":"none","Viewer":"none"}};
-const lvl=m=>{if(S.me==="Admin")return "approve";const P=S.meU&&(S.accessP||{})[S.meU];if(P&&P[m])return P[m];const A=S.access[S.me]||{};if(A[m])return A[m];if(ACC_PAR[m])return lvl(ACC_PAR[m]);if(ACC_OPT_DEF[m])return ACC_OPT_DEF[m][S.me]||"none";return "none"};
+const lvlRaw=m=>{const P=S.meU&&(S.accessP||{})[S.meU];if(P&&P[m])return P[m];const A=S.access[S.me]||{};if(A[m])return A[m];if(ACC_PAR[m])return lvlRaw(ACC_PAR[m]);if(ACC_OPT_DEF[m])return ACC_OPT_DEF[m][S.me]||"none";return "none"};
+const lvl=m=>{if(S.me==="Admin"||S.me==="HSE Manager")return "approve";const L=lvlRaw(m);/* only Admin & HSE Manager may edit; everyone else is read-only */return LEVELS.indexOf(L)>1?"view":L};
 const can=(m,need)=>LEVELS.indexOf(lvl(m))>=LEVELS.indexOf(need);
 function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200)}
 
@@ -769,7 +770,7 @@ const CT_MH=[["colcum","Columns + cumulative"],["col","Columns"],["areacum","Are
 const CT_CAT=[["radial","Radial rings"],["donut","Donut"],["pie","Pie"],["gauge","Half gauge"],["bars","Bars"],["lollipop","Lollipop"],["waffle","Waffle"]];
 const CDEF={qeM:"stack",qeK:"donut",mh:"colcum",obsM:"stack",insM:"stack",con:"radial",cat:"lollipop",itype:"bars",sev:"gauge"};
 const ctype=k=>(S.chartPrefs||{})[k]||CDEF[k];
-const ctSel=(k,opts)=>`<label class="ctsel" title="Chart type"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><select data-ctype="${k}" aria-label="Chart type">${opts.map(([v,l])=>`<option value="${v}" ${ctype(k)===v?"selected":""}>${l}</option>`).join("")}</select></label>`;
+const ctSel=(k,opts)=>!isAdm()?"":`<label class="ctsel" title="Chart type"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><select data-ctype="${k}" aria-label="Chart type">${opts.map(([v,l])=>`<option value="${v}" ${ctype(k)===v?"selected":""}>${l}</option>`).join("")}</select></label>`;
 function tsChart(id,labels,series,opt={}){
  const box=document.getElementById(id);if(!box)return;CHM[id]={series:[...series.map(x=>({name:x.name,color:x.color})),...(opt.line?[{name:opt.line.name,color:opt.line.color}]:[])]};series=series.map(x=>({...x,color:ccol(id,x.name,x.color)}));if(opt.line)opt={...opt,line:{...opt.line,color:ccol(id,opt.line.name,opt.line.color)}};box.dataset.ck=id;CHD[id]={labels:[...labels],series:[...series.map(x=>({name:x.name,vals:[...x.vals]})),...(opt.line?[{name:opt.line.name,vals:[...(opt.line.vals||[])]}]:[])]};const s=box.querySelector("svg"),type=opt.type||"stack";
  const draw=()=>{const W=box.clientWidth,H=box.clientHeight;if(!W)return;const pl=42,pr=opt.line?50:12,pt=20,pb=24,iw=W-pl-pr,ih=H-pt-pb,n=labels.length,pc=type==="pct";
@@ -918,7 +919,7 @@ function incForm(i,isNew){
  ${!isNew&&ed&&si<2?`<button class="btn" data-act="advInc" data-id="${esc(i.id)}">Move to: ${STATUSES[si+1]}</button>`:""}
  ${!isNew&&ap&&si===2?`<button class="btn amber" data-act="approveInc" data-id="${esc(i.id)}">✓ Approve closure</button>`:""}
  ${!isNew&&!ap&&si===2?`<span class="note">Waiting for closure approval.</span>`:""}
- ${!isNew&&S.me==="Admin"?`<button class="btn danger" data-act="delInc" data-id="${esc(i.id)}" style="margin-left:auto">Delete</button>`:""}</div>`;
+ ${!isNew&&isAdm()?`<button class="btn danger" data-act="delInc" data-id="${esc(i.id)}" style="margin-left:auto">Delete</button>`:""}</div>`;
 }
 function thumbs(){const t=$("#iThumbs");if(!t)return;const ed=!!$("#iFile");t.innerHTML=pending.map((p,k)=>`<div><img src="${esc(p)}" alt="">${ed?`<button data-act="rmPh" data-i="${k}" aria-label="Remove photo">×</button>`:""}</div>`).join("")||`<span class="note">No photos.</span>`}
 async function compress(file,max,q){const img=await new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=URL.createObjectURL(file)});const sc=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c.toDataURL("image/jpeg",q)}
@@ -944,7 +945,7 @@ function actForm(a,isNew){
  <div class="row3"><div class="f"><label class="lbl req" for="aOwner">Owner</label><select id="aOwner" ${dis}>${o(people.includes(a.owner)||!a.owner?people:[...people,a.owner],a.owner)}</select></div><div class="f"><label class="lbl req" for="aDue">Due date</label><input type="date" id="aDue" value="${esc(a.due)}" ${dis}></div><div class="f"><label class="lbl" for="aDept">Department</label><select id="aDept" ${dis}>${o(S.lists.departments,a.dept)}</select></div></div>
  <div class="f"><label class="lbl" for="aSt">Status</label><select id="aSt" ${dis}>${o(["Open","In Progress","Closed"],a.status)}</select>${a.closedOn?`<span class="note">Closed on ${fmt(a.closedOn)}</span>`:""}</div>
  <div class="err" id="aErr" hidden></div>
- <div class="btns">${ed?`<button class="btn primary" data-act="saveAct" data-id="${esc(isNew?"":a.id)}">Save</button>`:`<span class="note">View only for your role.</span>`}${!isNew&&S.me==="Admin"?`<button class="btn danger" data-act="delAct" data-id="${esc(a.id)}" style="margin-left:auto">Delete</button>`:""}</div>`;
+ <div class="btns">${ed?`<button class="btn primary" data-act="saveAct" data-id="${esc(isNew?"":a.id)}">Save</button>`:`<span class="note">View only for your role.</span>`}${!isNew&&isAdm()?`<button class="btn danger" data-act="delAct" data-id="${esc(a.id)}" style="margin-left:auto">Delete</button>`:""}</div>`;
 }
 
 /* ---------- settings ---------- */
@@ -961,7 +962,7 @@ function renderSettings(){if(LOCKED)return;
  <div class="panel"><div class="ph"><h2>Connected apps</h2></div><p class="note">Links shown in the menu. Leave blank to show "Link" until ready.</p>
   ${[["obs","HSE Observations"],["lib","Mini HSE Library"],["jha","JHA & Risk Register"],["kpi","KPI Tracker"]].map(([k,l])=>`<div class="f"><label class="lbl" for="ln-${k}">${l}</label><input type="text" id="ln-${k}" value="${esc(L[k]||"")}" placeholder="https://…"></div>`).join("")}
   <div class="btns"><button class="btn primary" data-act="saveLinks">Save links</button></div></div>
- ${PLAT==="firebase"?memPanel():whoPanel()}${shPanel()}${bkPanel()}${accPanel()}
+ ${PLAT==="firebase"?memPanel():whoPanel()}${shPanel()}${bkPanel()}${storagePanel()}${actLogPanel()}${accPanel()}
  <div class="panel" style="grid-column:1/-1"><div class="ph"><h2>Users</h2><button class="btn sm" data-act="addUser">＋ Add user</button></div>
   <div class="tw"><table class="stack"><thead><tr><th>Name</th><th>Google email</th><th>Role</th><th></th></tr></thead><tbody>${S.users.map((u,k)=>`<tr style="cursor:default"><td data-l="Name"><input type="text" data-u="${k}|name" value="${esc(u.name)}"></td><td data-l="Email"><input type="email" data-u="${k}|email" value="${esc(u.email)}" placeholder="name@gmail.com"></td><td data-l="Role"><select data-u="${k}|role" ${k===0?"disabled":""}>${ROLES.map(r=>`<option ${u.role===r?"selected":""}>${r}</option>`).join("")}</select></td><td>${k?`<button class="btn sm danger" data-act="rmUser" data-i="${k}">Remove</button>`:""}</td></tr>`).join("")}</tbody></table></div>
   <div class="btns"><button class="btn primary" data-act="saveUsers">Save users</button><span class="note">In the live version only these emails can sign in.</span></div></div>
@@ -1195,7 +1196,7 @@ function regEditor(name,r,isNew){const R=REG[name],ed=can("records","approve"),d
  const info=name==="obs"?`<p class="note">${r.sl!=null&&r.sl!==""?"In monthly report (has Sl No).":"<b>Team only:</b> no Sl No, so it is left out of the monthly report but counted in team KPIs."} Week # ${r.d?weekNum(r.d):"—"} · Area (std): ${esc(stdArea(r.sub))}</p>`:name==="insp"?`<p class="note">As per schedule: <b>${esc(inspPlan(r)||"—")}</b>${r.d&&S.sched[r.d]?` · scheduled that day: ${esc(S.sched[r.d])}`:""}</p>`:`<p class="note">Code: <b>${esc(r.code||"—")}</b> · Staff ID ${esc(r.sid??"—")} · ${esc(r.co||"")} · ${esc(r.tin||"")}${r.tout?"–"+esc(r.tout):""} (filled from Setup)</p>`;
  return `<div class="sh"><h2>${isNew?"New record":esc(R.title.replace(/s$/,""))+(r.sl!=null&&r.sl!==""?" · Sl No "+esc(r.sl):"")}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>${info}
  <div class="fg">${R.F.map(f=>fieldHTML(f,r,dis)).join("")}</div><div class="err" id="rfErr" hidden></div>
- <div class="btns">${ed?`<button class="btn primary" data-act="regSave" data-id="${esc(isNew?"":r.id)}">${isNew?"Add record":"Save changes"}</button>`:`<span class="note">View only. Only the Admin can edit records.</span>`}${ed&&!isNew?`<button class="btn danger" data-act="regDel" data-id="${esc(r.id)}" style="margin-left:auto">Delete</button>`:""}</div>`}
+ <div class="btns">${ed?`<button class="btn primary" data-act="regSave" data-id="${esc(isNew?"":r.id)}">${isNew?"Add record":"Save changes"}</button>`:`<span class="note">View only. Only Admin / HSE Manager can edit records.</span>`}${ed&&!isNew?`<button class="btn danger" data-act="regDel" data-id="${esc(r.id)}" style="margin-left:auto">Delete</button>`:""}</div>`}
 const weekNum=ds=>{const d=new Date(ds+"T00:00:00"),t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-day+3);const f=new Date(Date.UTC(t.getUTCFullYear(),0,4));return 1+Math.round(((t-f)/864e5-3+((f.getUTCDay()+6)%7))/7)};
 const stdArea=v=>{const t=String(v||"").trim();return (ST().locMap||{})[t]||t||"Not specified"};
 function regSave(id){const R=REG[REGNAME],arr=R.arr();const rec={};
@@ -1290,7 +1291,7 @@ async function importFile(file){const pv=$("#impPrev"),go=$("#impGo");go.disable
   else throw new Error("This doesn't look like your tracker or KPI Master workbook (sheets found: "+names.slice(0,8).join(", ")+").");
   go.disabled=false}catch(err){pv.innerHTML=`<span class="err">${esc(err.message||"This file could not be read.")}</span>`}}
 function doImport(){if(LOCKED)return;if(!IMP)return;if(!can("import","view")){toast("Import is not enabled for your role");return}markImp(IMP.kind==="qereg"?"qereg":IMP.kind==="tracker"?"tracker":"kpi");if(IMP.kind==="qereg"){S.qereg=IMP.d;QV.y=0;save();toast("QatarEnergy register imported");IMP=null;location.hash="#qedash";route();return}if(IMP.kind==="tracker"){const keep=S.kpi;loadData({...IMP.d,kpi:keep,source:{...(S.dataSource||{}),tracker:"Imported "+fmt(TODAY)}})}else{S.kpi={...S.kpi,...Object.fromEntries(Object.entries(IMP.d).filter(([,v])=>v))}}
- save();toast("Import complete");IMP=null;location.hash="#dashboard";route()}
+ save();logAct("imported an Excel workbook");toast("Import complete");IMP=null;location.hash="#dashboard";route()}
 
 /* ---------- daily roll call (fast attendance entry) ---------- */
 const RC={d:TODAY,draft:{},extra:[]};
@@ -1385,7 +1386,7 @@ function feedSection(y,m,cols,perLab){if(!hasFeed())return "";const F2=feed(),in
  const ack=com.filter(r=>+r.targetCount>0),ackP=ack.length?ack.reduce((a,r)=>a+Math.min(1,(+r.readCount||0)/+r.targetCount),0)/ack.length:null;
  const card=(c,n,l,d,ic,v)=>`<button type="button" class="kpi" style="--c:${c}" data-act="feedGo" data-v="${v}"><span class="ic">${svg(ic)}</span><span class="bd"><span class="lbl">${l}</span><span class="n">${n}</span>${d}<span class="go">View details ›</span></span></button>`;
  const kc={positive:"#16a34a",negative:"#dc2626",recommendation:"#2563eb"};const yms=Array.from({length:12},(_,i)=>ymOf(y,i+1));
- const latest=com.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,5);
+ const latest=com.filter(r=>(r.date||"")<=TODAY).slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,5);
  const overList=overQ.slice().sort((a,b)=>(a.dueDate||"").localeCompare(b.dueDate||"")).slice(0,6);
  setTimeout(()=>tsChart("chQe",MON,[{name:"Negative open",color:"#dc2626",vals:yms.map(c=>F2.qeItems.filter(r=>(r.date||"").startsWith(c)&&r.kind==="negative"&&r.status!=="Closed").length)},{name:"Negative closed",color:"#f59e0b",vals:yms.map(c=>F2.qeItems.filter(r=>(r.date||"").startsWith(c)&&r.kind==="negative"&&r.status==="Closed").length)},{name:"Positive",color:"#16a34a",vals:yms.map(c=>F2.qeItems.filter(r=>(r.date||"").startsWith(c)&&r.kind==="positive").length)}],{type:ctype("qeM")}),0);
  return `<div class="ph"><h2>From the Observations app · ${perLab}</h2><span class="note">${fdLastTxt()}${ADB?` · <a href="#" data-act="fdUpd">⟳ Update</a>`:" · Settings → Import Observations app feed"}</span></div>
@@ -1402,7 +1403,7 @@ function feedSection(y,m,cols,perLab){if(!hasFeed())return "";const F2=feed(),in
  <div class="panel s6"><div class="ph"><h2>Latest HSE communications</h2><button class="btn sm" data-act="feedGo" data-v="comms">View all</button></div>${latest.length?`<div class="tw"><table class="stack"><tbody>${latest.map(r=>`<tr style="cursor:default"><td class="nw" data-l="Date">${fmt(r.date)}</td><td data-l="Type"><span class="pill ${r.type==="Safety Flash"?"p-over":"p-inv"}">${esc(r.type||"")}</span></td><td data-l="Title">${esc(r.title||"")}<br><small class="muted">${esc(r.company||"")}${r.refNo?" · "+esc(r.refNo):""}</small></td><td class="nw" data-l="Read">${+r.targetCount?`${+r.readCount||0}/${+r.targetCount}`:""}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No communications in this period</div>`}</div>
  </div>`;
 }
-const FV={tab:"qe",m:"",st:"",q:""};
+const FV={tab:"qe",m:"",st:"",q:"",per:""};
 function renderFeed(){const F2=feed(),t=FV.tab,q=norm(FV.q);
  const TT={qe:["QE findings",F2.qeItems,[["Date",r=>fmt(r.date),"nw"],["Period",r=>esc(r.period||"")],["Kind",r=>`<span class="pill ${r.kind==="negative"?"p-red":r.kind==="positive"?"p-closed":"p-inv"}">${esc(r.kind||"")}</span>`],["Finding",r=>`<span class="clamp">${esc(r.text||"")}</span>`],["Location",r=>esc(r.location||"")],["Assigned",r=>esc(r.assignedTo||r.responsible||"")],["Due",r=>fmt(r.dueDate),"nw"],["Status",r=>{if(!r.status)return `<span class="muted">—</span>`;const od=r.status!=="Closed"&&r.dueDate&&r.dueDate<TODAY;return `<span class="pill ${r.status==="Closed"?"p-closed":od?"p-over":"p-open"}">${esc(r.status||"")}${od?" "+daysBetween(r.dueDate,TODAY)+"d":""}</span>`}]],r=>[r.text,r.location,r.assignedTo,r.category].join(" ")],
   comms:["HSE communications",F2.comms,[["Date",r=>fmt(r.date),"nw"],["Company",r=>esc(r.company||"")],["Type",r=>esc(r.type||"")],["Title",r=>esc(r.title||"")],["Ref",r=>esc(r.refNo||"")],["Summary",r=>`<span class="clamp">${esc(r.summary||"")}</span>`],["Read",r=>+r.targetCount?`${+r.readCount||0} / ${+r.targetCount}`:"","nw"]],r=>[r.title,r.summary,r.refNo,r.type].join(" ")],
@@ -1410,9 +1411,9 @@ function renderFeed(){const F2=feed(),t=FV.tab,q=norm(FV.q);
   mv:["Management visits",F2.mgmtVisits,[["Date",r=>fmt(r.date),"nw"],["Visitor",r=>esc(r.visitor||r.visitedBy||r.by||r.leader||"")],["Location",r=>esc(r.location||r.area||"")],["Title / purpose",r=>`<span class="clamp">${esc(r.title||r.purpose||r.summary||"")}</span>`],["Items",r=>esc(r.itemCount??r.items??""),"n"],["Status",r=>esc(r.status||"")]],r=>[r.visitor,r.visitedBy,r.title,r.purpose,r.summary,r.location].join(" ")],
   mi:["Visit items",F2.mgmtItems,[["Date",r=>fmt(r.date),"nw"],["Visit",r=>esc(r.visitId||"")],["Item",r=>`<span class="clamp">${esc(r.text||r.observation||r.finding||"")}</span>`],["Category",r=>esc(r.category||"")],["Assigned",r=>esc(r.assignedTo||r.responsible||"")],["Due",r=>fmt(r.dueDate),"nw"],["Status",r=>esc(r.status||"")]],r=>[r.text,r.observation,r.finding,r.category,r.assignedTo].join(" ")]};const T=TT[t]||TT.qe;
  const months=uniq(T[1].map(r=>(r.date||"").slice(0,7))).filter(Boolean).sort().reverse(),sts=uniq(T[1].map(r=>r.status));
- const list=T[1].filter(r=>(!FV.m||(r.date||"").startsWith(FV.m))&&(!FV.st||r.status===FV.st)&&(!q||norm(T[3](r)).includes(q))).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+ const list=T[1].filter(r=>(!FV.m||(r.date||"").startsWith(FV.m))&&(!FV.st||r.status===FV.st)&&(t!=="qe"||!FV.per||String(r.period||"").toLowerCase()===FV.per)&&(!q||norm(T[3](r)).includes(q))).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
  $("#main").innerHTML=testbar()+`<div class="panel"><div class="ph"><div><h2>Observations app data · ${T[0]}</h2><p class="note">${hasFeed()?`${fdLastTxt()} · ${list.length} of ${T[1].length} shown`:"No feed imported yet — import one under Settings → Import Observations app feed."}</p></div>${ADB?`<div class="btns"><button class="btn sm" data-act="fdUpd">⟳ Update</button></div>`:""}</div>
- <div class="chips">${[["qe","QE findings"],["comms","HSE communications"],["aobs","App observations"],...(F2.mgmtVisits.length||F2.mgmtItems.length?[["mv","Management visits"],["mi","Visit items"]]:[])].map(([k,l])=>`<button class="chip ${k===t?"on":""}" data-act="feedTab" data-v="${k}">${l}</button>`).join("")}</div>
+ ${t==="qe"?`<div class="chips subchips">${[["","All"],["daily","Daily"],["weekly","Weekly"],["monthly","Monthly"]].map(([v,l])=>`<button class="chip ${v===FV.per?"on":""}" data-act="feedPer" data-v="${v}">${l}</button>`).join("")}</div>`:""}<div class="chips">${[["qe","QE findings"],["comms","HSE communications"],["aobs","App observations"],...(F2.mgmtVisits.length||F2.mgmtItems.length?[["mv","Management visits"],["mi","Visit items"]]:[])].map(([k,l])=>`<button class="chip ${k===t?"on":""}" data-act="feedTab" data-v="${k}">${l}</button>`).join("")}</div>
  <div class="rf"><div class="f"><label class="lbl" for="fvM">Month</label><select id="fvM"><option value="">All months</option>${months.map(k=>`<option value="${k}" ${k===FV.m?"selected":""}>${MON[+k.slice(5,7)-1]} ${k.slice(0,4)}</option>`).join("")}</select></div>${sts.length?`<div class="f"><label class="lbl" for="fvS">Status</label><select id="fvS"><option value="">All</option>${sts.map(x=>`<option ${x===FV.st?"selected":""}>${esc(x)}</option>`).join("")}</select></div>`:""}<div class="f" style="grid-column:span 2"><label class="lbl" for="fvQ">Search</label><input type="search" id="fvQ" value="${esc(FV.q)}"></div></div>
  ${list.length?`<div class="tw"><table class="stack rg"><thead><tr>${T[2].map(c=>`<th>${c[0]}</th>`).join("")}</tr></thead><tbody>${list.slice(0,300).map(r=>`<tr style="cursor:default">${T[2].map(c=>`<td data-l="${c[0]}" class="${c[2]||""}">${c[1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${list.length>300?`<p class="note">Showing the latest 300 — narrow by month or search.</p>`:""}`:`<div class="empty">No records</div>`}</div>`;
 }
@@ -1964,7 +1965,8 @@ function progSection(y,m,perLab,cols){const c=ymOf(y,m),one=cols.length===1,sum=
  </div>`}
 
 /* ---------- Appearance (Admin only): dashboard show/hide, chart colours, app background ---------- */
-const isAdm=()=>S.me==="Admin";
+const isAdm=()=>S.me==="Admin"||S.me==="HSE Manager";
+const isOwnerAdm=()=>GATE.owner&&isAdm();
 const DV={edit:false};
 const CHM={};
 const ccol=(key,name,def)=>((S.chartCol||{})[key]?.s||{})[name]||def;
@@ -1991,7 +1993,7 @@ function settingsTabs(){const sets=$("#main .sets");if(!sets)return;const ps=[..
 function dashReorder(){const main=$("#main");if(!main)return;const want=[["Latest unsafe observations","⚠️"],["Overdue QE items","⏰"],["Latest HSE communications","📢"]];
  const ps=want.map(([w])=>[...main.querySelectorAll(".grid > .panel")].find(p=>(p.querySelector("h2")?.textContent||"").startsWith(w))).filter(Boolean);if(!ps.length)return;
  const wrap=document.createElement("div");wrap.className="panel qlp";wrap.style.gridColumn="1/-1";
- DV.ql=(DV.ql instanceof Set)?DV.ql:new Set();const qon=k=>DV.ql.has(k);const tabs=ps.map((p,k)=>{const t=p.querySelector("h2").textContent.split("·")[0].trim(),n=p.querySelectorAll("tbody tr").length,ic=(want.find(w=>t.startsWith(w[0]))||[])[1]||"";return `<button class="qlt ${qon(k)?"on":""}" data-act="qlTab" data-v="${k}" aria-expanded="${qon(k)}"><span>${ic}</span>${esc(t)}<b>${n}</b><i>${qon(k)?"▲":"▼"}</i></button>`}).join("");
+ if(!(DV.ql instanceof Set)){DV.ql=new Set();const ci=ps.findIndex(p=>(p.querySelector("h2")?.textContent||"").startsWith("Latest HSE comm"));if(ci>=0)DV.ql.add(ci)}const qon=k=>DV.ql.has(k);const tabs=ps.map((p,k)=>{const t=p.querySelector("h2").textContent.split("·")[0].trim(),n=p.querySelectorAll("tbody tr").length,ic=(want.find(w=>t.startsWith(w[0]))||[])[1]||"";return `<button class="qlt ${qon(k)?"on":""}" data-act="qlTab" data-v="${k}" aria-expanded="${qon(k)}"><span>${ic}</span>${esc(t)}<b>${n}</b><i>${qon(k)?"▲":"▼"}</i></button>`}).join("");
  wrap.innerHTML=`<div class="ph"><div><h2>Quick lists</h2><p class="note">Tap tabs to open lists (several can be open), tap again to close</p></div></div><div class="qltabs">${tabs}</div>`;
  ps.forEach((p,k)=>{p.classList.remove("panel","s4","s6","s8");p.classList.add("qlbody");p.hidden=!qon(k);const h=p.querySelector(".ph h2");if(h)h.closest(".ph").classList.add("qlph");wrap.appendChild(p)});
  const oth=[...main.querySelectorAll(".grid > .panel")].find(p=>(p.querySelector("h2")?.textContent||"").startsWith("Other HSE activities"));
@@ -2258,7 +2260,7 @@ async function gateCheck(){if(PLAT==="firebase")return fbGate();if(PLAT!=="claud
 function noAccess(g){const msg=g.why==="timeout"?"Could not confirm your access. Check your connection and open the page again.":g.why==="signin"?"Please sign in to Claude to open HSE Suite.":"No access – ask the HSE Coordinator";
  document.body.innerHTML=`<div style="position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#5aa7e8 0%,#a9d4f5 55%,#eaf6ff 100%);font-family:system-ui,-apple-system,Segoe UI,sans-serif;padding:20px"><div style="background:#fff;border-radius:18px;padding:28px 26px;max-width:420px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.15)"><img src="${LOGO_TC}" alt="DOPET" style="width:150px"><div style="font-size:2.2rem;margin-top:10px">🔒</div><h1 style="font-size:1.25rem;color:#0b2a4a;margin:6px 0 8px">${esc(msg)}</h1><p style="color:#475569;font-size:.9rem;margin:0">${g.why==="none"?`HSE Suite is open only to the DOPET HSE team.${g.name?` You are signed in as <b>${esc(g.name)}</b>.`:""} Ask Raj Kumar (HSE Coordinator) to add you.`:""}</p>${PLAT==="firebase"?`<button id="fbOther" style="margin-top:14px;padding:9px 16px;border-radius:10px;border:1.5px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer">Use another Google account</button>`:""}</div></div>`;const o=document.getElementById("fbOther");if(o)o.onclick=()=>fbSignOut()}
 function applyCfg(c){if(!c)return;for(const k of CFG_KEYS)if(c[k]!==undefined)S[k]=c[k]}
-let cfgLast="";function cfgPush(){if(!GATE.owner||GATE.mode!=="owner"||!ADB)return;const c={};for(const k of CFG_KEYS)if(S[k]!==undefined)c[k]=S[k];let j=JSON.stringify(c);if(j.length>600000){const h=JSON.parse(j);if(h.heroStyle&&String(h.heroStyle.bg||"").startsWith("data:"))h.heroStyle={...h.heroStyle,bg:"sky"};for(const r in h.heads||{})if(h.heads[r].st&&String(h.heads[r].st.bg||"").startsWith("data:"))h.heads[r].st={...h.heads[r].st,bg:"sky"};j=JSON.stringify(h)}
+let cfgLast="";function cfgPush(){if(!isAdm()||!CANWRITE||!ADB)return;const c={};for(const k of CFG_KEYS)if(S[k]!==undefined)c[k]=S[k];let j=JSON.stringify(c);if(j.length>600000){const h=JSON.parse(j);if(h.heroStyle&&String(h.heroStyle.bg||"").startsWith("data:"))h.heroStyle={...h.heroStyle,bg:"sky"};for(const r in h.heads||{})if(h.heads[r].st&&String(h.heads[r].st.bg||"").startsWith("data:"))h.heads[r].st={...h.heads[r].st,bg:"sky"};j=JSON.stringify(h)}
  if(j===cfgLast)return;cfgLast=j;ADB.doc("suite/config").set({...JSON.parse(j),updatedAt:new Date().toISOString()}).catch(()=>{cfgLast=""})}
 function accMergeUsers(){const add=(name,role)=>{if(!name||!role)return;const k=nameKey(name);if(!S.users.some(u=>nameKey(u.name)===k))S.users.push({name,email:"",role})};
  ((ACCD.acc&&ACCD.acc.users)||[]).forEach(u=>add(u.name,roleOfPos(u.position)));((ACCD.vw&&ACCD.vw.users)||[]).forEach(u=>add(u.name,u.role||"Viewer"))}
@@ -2284,7 +2286,7 @@ const SH_KEYS={
 const shHash=str=>{let h=2166136261;for(let i=0;i<str.length;i+=3)h=Math.imul(h^str.charCodeAt(i),16777619);return (h>>>0).toString(36)+"."+str.length};
 async function gzB64(str){const buf=new Uint8Array(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());let out="";for(let i=0;i<buf.length;i+=32768)out+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));return btoa(out)}
 async function b64Gz(b64){const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text()}
-const shCanPush=()=>GATE.owner&&GATE.mode==="owner"&&!!ADB&&!!window.CompressionStream;
+let CANWRITE=false;const shCanPush=()=>isAdm()&&CANWRITE&&!!ADB&&!!window.CompressionStream;
 let SH_BUSY={};
 async function shPush(key,force){if(!shCanPush()||SH_BUSY[key])return false;const K=SH_KEYS[key],v=K.get();if(!v)return false;const json=JSON.stringify(v),h=shHash(json);S.shHash=S.shHash||{};if(!force&&S.shHash[key]===h)return false;
  SH_BUSY[key]=1;try{const b=await gzB64(json),CH=240000,n=Math.ceil(b.length/CH),ver=Date.now();for(let i=0;i<n;i++)await ADB.doc(`shared/${key}_${i}`).set({ver,i,d:b.slice(i*CH,(i+1)*CH)});
@@ -2292,6 +2294,25 @@ async function shPush(key,force){if(!shCanPush()||SH_BUSY[key])return false;cons
  catch(e){toast("Could not share "+K.label+": "+(e&&e.message||"try again"));return false}finally{SH_BUSY[key]=0}}
 async function shPushMany(keys,quiet){let n=0;for(const k of keys)if(await shPush(k))n++;if(n&&!quiet)toast(`Shared with the team: ${n} update${n>1?"s":""}`);if(n&&CURR==="settings")route();return n}
 let shT=null;const shSchedule=()=>{if(!shCanPush())return;clearTimeout(shT);shT=setTimeout(()=>shPushMany(["records","tracker","trn","kpi","qereg"],true),15000)};
+let ACTLOG=null,MYNAME="";
+async function actLoad(){if(!ADB){ACTLOG=ACTLOG||[];return}try{const r=await ADB.doc("shared/activity").get();ACTLOG=(r.exists&&r.data()&&r.data().log)||[]}catch(e){ACTLOG=ACTLOG||[]}}
+async function logAct(act){try{if(!CANWRITE||!ADB)return;if(!ACTLOG)await actLoad();ACTLOG=ACTLOG||[];
+ ACTLOG.unshift({t:new Date().toISOString(),who:(MYNAME||"Admin"),role:(GATE.owner?"Admin":S.me),act:String(act||"").slice(0,90)});ACTLOG=ACTLOG.slice(0,200);
+ await ADB.doc("shared/activity").set({log:ACTLOG,updatedAt:new Date().toISOString()})}catch(e){}}
+function fmtDT(t){try{return new Date(t).toLocaleString()}catch(e){return t||""}}
+function storagePanel(){if(!isAdm()||!ADB)return "";
+ let rows="",total=0;for(const k in SH_KEYS){let n=0;try{const v=SH_KEYS[k].get();if(v)n=JSON.stringify(v).length}catch(e){}total+=n;if(n)rows+=`<div class="whor"><b>${esc(SH_KEYS[k].label)}</b><span class="note">${fmtKB(n)}</span></div>`}
+ const logN=(ACTLOG||[]).length;
+ return `<div class="panel" id="stoP"><div class="ph"><div><h2>Storage check</h2><p class="note">How much space your shared data uses. The team database is generous; this is just to keep an eye on it.</p></div><button class="btn sm" data-act="stoChk">Check device</button></div>
+  <div class="whol">${rows||'<div class="note">No shared data yet.</div>'}</div>
+  <div class="whor" style="border-top:2px solid var(--line);margin-top:6px"><b>Total shared data</b><span class="tmk ok">${fmtKB(total)}</span></div>
+  <div class="whor"><b>Activity log entries</b><span class="note">${logN} of 200 kept</span></div>
+  <p class="note" id="stoDev">Tap "Check device" to see this device's storage.</p></div>`}
+function fmtKB(n){return n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(2)+" MB"}
+function actLogPanel(){if(!isAdm()||!ADB)return "";if(ACTLOG===null){actLoad().then(()=>{if(CURR==="settings")route()});return `<div class="panel" style="grid-column:1/-1"><div class="ph"><h2>Activity log</h2></div><p class="note">Loading…</p></div>`}
+ const L=ACTLOG||[];
+ return `<div class="panel" style="grid-column:1/-1" id="actP"><div class="ph"><div><h2>Activity log</h2><p class="note">Who changed what, newest first. Last ${L.length} action${L.length===1?"":"s"}. Only Admin and HSE Manager can change things.</p></div>${L.length?`<button class="btn sm" data-act="actClear">Clear log</button>`:""}</div>
+  ${L.length?`<div class="whol actlog">${L.slice(0,80).map(e=>`<div class="whor"><b>${esc(e.who||"—")}</b><span class="tmk ${e.role==="Admin"?"ok":""}">${esc(e.role||"")}</span><span class="note" style="flex:1">${esc(e.act||"")}</span><span class="note">${esc(fmtDT(e.t))}</span></div>`).join("")}</div>`:`<p class="note">No activity yet.</p>`}</div>`}
 async function shPull(){if(!ADB||!window.DecompressionStream)return 0;let ch=0;S.shVer=S.shVer||{};S.shAt=S.shAt||{};
  for(const key in SH_KEYS){try{const ms=await ADB.doc(`shared/${key}`).get();if(!ms.exists)continue;const m=ms.data();if(!m||!m.ver||m.ver<=(S.shVer[key]||0))continue;
   const parts=[];for(let i=0;i<m.n;i++){const p=await ADB.doc(`shared/${key}_${i}`).get();if(!p.exists||p.data().ver!==m.ver)throw new Error("incomplete");parts.push(p.data().d)}
@@ -2557,11 +2578,13 @@ document.addEventListener("click",async e=>{
  else if(a==="regOpenFrom"){REGNAME=t.dataset.r;const x=REG[REGNAME].arr().find(q=>q.id===id);if(x)openSheet(regEditor(REGNAME,x,false));else{const ap=OBSX().find(q=>q.id===id);if(ap)openSheet(appObsView(ap))}}
  else if(a==="regOpen"){const x=REG[REGNAME].arr().find(q=>q.id===id);if(x)openSheet(regEditor(REGNAME,x,false))}
  else if(a==="regNew"){const mx=arr=>Math.max(0,...arr.map(r=>+r.sl||0))+1;const base=REGNAME==="obs"?{d:TODAY,sl:mx(S.obs),src:"Daily Observation",st:"Open"}:REGNAME==="insp"?{d:TODAY,sl:mx(S.insp),st:"Closed",comp:"Compliance"}:{d:TODAY,status:"At Site",shift:"1st Day Shift"};openSheet(regEditor(REGNAME,base,true))}
- else if(a==="regSave")regSave(id);
+ else if(a==="regSave"){regSave(id);logAct("saved a record")}
+ else if(a==="stoChk"){try{const e=await navigator.storage.estimate();const u=$("#stoDev");if(u)u.textContent="This device: "+fmtKB(e.usage||0)+" used of "+fmtKB(e.quota||0)+" available ("+Math.round((e.usage||0)/(e.quota||1)*100)+"%).";}catch(x){const u=$("#stoDev");if(u)u.textContent="This device does not report storage."}}
+ else if(a==="actClear"){if(!isAdm())return;ACTLOG=[];try{if(ADB)await ADB.doc("shared/activity").set({log:[],updatedAt:new Date().toISOString()})}catch(x){}route();toast("Activity log cleared")}
  else if(a==="regDel"){if(t.dataset.sure){const arr=REG[REGNAME].arr(),i=arr.findIndex(x=>x.id===id);if(i>=0)arr.splice(i,1);save();closeSheet();route();toast("Record deleted")}else{t.dataset.sure="1";t.textContent="Tap again to delete"}}
  else if(a==="regPg"){RV[REGNAME].p=+t.dataset.v;route();window.scrollTo(0,0)}
  else if(a==="kdTab"){KD.tab=t.dataset.v;KD.hl="";route()}
- else if(a==="kdSave")kdSave();
+ else if(a==="kdSave"){kdSave();logAct("edited KPI data")}
  else if(a==="ovTog"){DV.ov=!DV.ov;const pnl=t.closest(".ovp");pnl.classList.toggle("open",DV.ov);t.setAttribute("aria-expanded",DV.ov);t.querySelector("i").textContent=DV.ov?"▲":"▼"}
  else if(a==="dgTog"){const v=RV[REGNAME],d=t.dataset.d;v.open=v.open||{};delete v.open.__none;v.open[d]=!v.open[d];const op=v.open[d];t.classList.toggle("on",op);const dd=t.querySelector(".dgd");dd.textContent=dd.textContent.replace(/^[▾▸]/,op?"▾":"▸");document.querySelectorAll(`tr[data-dg="${CSS.escape(d)}"]`).forEach(x=>x.hidden=!op)}
  else if(a==="dgMode"){const v=RV[REGNAME];v.grp=v.grp===false;v.p=0;route()}
@@ -2625,7 +2648,7 @@ document.addEventListener("click",async e=>{
  else if(a==="jump"){let el=document.getElementById(t.dataset.to);const w=el&&el.closest(".ptp");if(w){const pan=el.classList.contains("panel")?el:el.querySelector(".panel")||el;const i=[...w.querySelectorAll(":scope > .stbody")].indexOf(pan);if(i>=0&&pan.hidden){DV.pt[w.dataset.r].add(i);route();el=document.getElementById(t.dataset.to)||document.querySelector(".ptp .stbody:not([hidden])")}}if(el)setTimeout(()=>el.scrollIntoView({behavior:"smooth",block:"start"}),60)}
  else if(a==="logNew")openSheet(logEditor(t.dataset.m,{d:TODAY,st:t.dataset.m==="ptw"?"Open":t.dataset.m==="audits"?"Open":undefined},true));
  else if(a==="logOpen"){const x=logs(t.dataset.m).find(q=>q.id===id);if(x)openSheet(logEditor(t.dataset.m,x,false))}
- else if(a==="logSave")logSave(t.dataset.m,id);
+ else if(a==="logSave"){logSave(t.dataset.m,id);logAct("saved a "+(t.dataset.m||"module")+" record")}
  else if(a==="logDel"){if(t.dataset.sure){const arr=logs(t.dataset.m),i=arr.findIndex(x=>x.id===id);if(i>=0)arr.splice(i,1);save();closeSheet();route();toast("Deleted")}else{t.dataset.sure="1";t.textContent="Tap again to delete"}}
  else if(a==="logAll"){const v=LV[t.dataset.m]=LV[t.dataset.m]||{p:0};v.all=!v.all;v.p=0;route()}
  else if(a==="logPg"){LV[t.dataset.m].p=+t.dataset.v;route()}
@@ -2675,14 +2698,15 @@ document.addEventListener("click",async e=>{
  else if(a==="repPrint")window.print();
  else if(a==="repXlsx")repXlsx();
  else if(a==="feedGo"){FV.tab=t.dataset.v;FV.m="";FV.st="";FV.q="";if(location.hash==="#feed")route();else location.hash="#feed"}
- else if(a==="feedTab"){FV.tab=t.dataset.v;FV.st="";route()}
+ else if(a==="feedTab"){FV.tab=t.dataset.v;FV.st="";FV.per="";route()}
+ else if(a==="feedPer"){FV.per=t.dataset.v;route()}
  else if(a==="feedImport")feedImport();
  else if(a==="rcSet"){rcSetDraft(t.dataset.k,{status:t.dataset.v});route()}
  else if(a==="rcAll"){rcPeople().forEach(p=>rcSetDraft(p.k,{status:t.dataset.v}));route()}
  else if(a==="rcCopy"){const pd=addDays(RC.d,-1);let n=0;rcPeople().forEach(p=>{const e=S.att.find(x=>x.d===pd&&normU(x.name)===p.k);if(e){rcSetDraft(p.k,{status:e.status,shift:e.shift||rcRow(p).shift});n++}});route();toast(n?`Copied ${n} people from ${fmt(pd)} — press Save day`:`No entries on ${fmt(pd)} to copy`)}
  else if(a==="rcDay"){RC.d=+t.dataset.v===0?TODAY:addDays(RC.d,+t.dataset.v);route()}
  else if(a==="rcGo"){RC.d=t.dataset.v;route();window.scrollTo(0,0)}
- else if(a==="rcSave")rcSave();
+ else if(a==="rcSave"){rcSave();logAct("saved the daily roll call")}
  else if(a==="goBack"){SCROLLS[location.hash||"#dashboard"]=window.scrollY;BACKNAV=true;if(NAVN>0)history.back();else{location.hash="#dashboard"}}
  else if(a==="exitPreview"){if(!GATE.owner)return;S.me="Admin";S.meU="";save();route();toast("Back to your Admin view")}
  else if(a==="kdHdr"){KD.hdr=!KD.hdr;route()}
@@ -2707,7 +2731,7 @@ document.addEventListener("click",async e=>{
  else if(a==="openInc"){const i=S.incidents.find(x=>x.id===id);if(i)openSheet(incForm(i,false))}
  else if(a==="newInc"){openSheet(incForm({date:TODAY,time:"",shift:"Day",type:t.dataset.near?"Near Miss":S.lists.types[0],location:S.lists.locations[0],dept:S.lists.departments[0],title:"",desc:"",immediate:"",injured:"",sev:2,lik:2,status:"Reported",root:"",by:S.me,photos:[]},true))}
  else if(a==="rmPh"){pending.splice(+t.dataset.i,1);thumbs()}
- else if(a==="saveInc"){
+ else if(a==="saveInc"){logAct("saved an incident/near miss");
   const d={date:val("iDate"),time:val("iTime"),shift:val("iShift"),type:val("iType"),location:val("iLoc"),dept:val("iDept"),title:val("iTitle"),desc:val("iDesc"),immediate:val("iImm"),injured:val("iInj"),sev:+val("iSev"),lik:+val("iLik"),photos:pending.slice()};
   if(document.getElementById("iRoot"))d.root=val("iRoot");
   const miss=[!d.date&&"Date",!d.title&&"Short title"].filter(Boolean);if(miss.length){const er=$("#iErr");er.textContent="Please fill: "+miss.join(", ");er.hidden=false;return}
@@ -2715,13 +2739,13 @@ document.addEventListener("click",async e=>{
   save();closeSheet();route();toast(id?"Changes saved":"Report submitted")}
  else if(a==="advInc"){const i=S.incidents.find(x=>x.id===id);i.status=STATUSES[STATUSES.indexOf(i.status)+1];save();openSheet(incForm(i,false));route();toast("Moved to "+i.status)}
  else if(a==="approveInc"){const i=S.incidents.find(x=>x.id===id);const openA=S.actions.filter(x=>x.ref===id&&x.status!=="Closed").length;if(openA){toast(`Close the ${openA} open action(s) first`);return}i.status="Closed";save();closeSheet();route();toast("Closure approved")}
- else if(a==="delInc"){if(t.dataset.sure){S.incidents=S.incidents.filter(x=>x.id!==id);save();closeSheet();route();toast("Deleted")}else{t.dataset.sure="1";t.textContent="Tap again to delete"}}
+ else if(a==="delInc"){if(t.dataset.sure){S.incidents=S.incidents.filter(x=>x.id!==id);logAct("deleted an incident/near miss");save();closeSheet();route();toast("Deleted")}else{t.dataset.sure="1";t.textContent="Tap again to delete"}}
  else if(a==="openAct"){const x=S.actions.find(q=>q.id===id);if(x)openSheet(actForm(x,false))}
  else if(a==="newAct"){openSheet(actForm({desc:"",source:t.dataset.ref?"Incident":"Other",ref:t.dataset.ref||"",owner:S.users[1]?.name||"",due:addDays(TODAY,7),dept:S.lists.departments[0],status:"Open",closedOn:""},true))}
- else if(a==="saveAct"){const d={desc:val("aDesc"),source:val("aSrc"),ref:val("aRef"),owner:val("aOwner"),due:val("aDue"),dept:val("aDept"),status:val("aSt")};if(!d.desc||!d.due){const er=$("#aErr");er.textContent="Please fill: action and due date";er.hidden=false;return}
+ else if(a==="saveAct"){logAct("saved an action");const d={desc:val("aDesc"),source:val("aSrc"),ref:val("aRef"),owner:val("aOwner"),due:val("aDue"),dept:val("aDept"),status:val("aSt")};if(!d.desc||!d.due){const er=$("#aErr");er.textContent="Please fill: action and due date";er.hidden=false;return}
   if(id){const x=S.actions.find(q=>q.id===id);if(d.status==="Closed"&&x.status!=="Closed")d.closedOn=TODAY;if(d.status!=="Closed")d.closedOn="";Object.assign(x,d)}else{const n=S.actions.reduce((m,q)=>Math.max(m,+q.id.slice(4)||0),0)+1;S.actions.push({...d,id:"ACT-"+String(n).padStart(3,"0"),closedOn:d.status==="Closed"?TODAY:""})}
   save();closeSheet();route();toast("Action saved")}
- else if(a==="delAct"){if(t.dataset.sure){S.actions=S.actions.filter(x=>x.id!==id);save();closeSheet();route();toast("Deleted")}else{t.dataset.sure="1";t.textContent="Tap again to delete"}}
+ else if(a==="delAct"){if(t.dataset.sure){S.actions=S.actions.filter(x=>x.id!==id);logAct("deleted an action");save();closeSheet();route();toast("Deleted")}else{t.dataset.sure="1";t.textContent="Tap again to delete"}}
  else if(a==="saveBrand"){Object.assign(S.brand,{company:val("bCo")||"DOPET",project:val("bPr"),title:val("bTi")||"HSE Dashboard",subtitle:val("bSu"),primary:val("bP"),accent:val("bA")});save();applyBrand();route();toast("Branding saved")}
  else if(a==="themeDef"){$("#bP").value="#0b2a4a";$("#bA").value="#16a34a";toast("Press Save branding to keep it")}
  else if(a==="themeGreen"){$("#bP").value="#142438";$("#bA").value="#c9860f";toast("Press Save branding to keep it")}
@@ -2784,7 +2808,11 @@ async function boot(){
   try{const m=$("#bootMsg");if(m)m.textContent="First time on this device: loading your Excel data…";loadData(await fetchData());addOfficerUsers();save()}catch(e){toast("Could not load the Excel data file. Use Settings → Import Excel workbook.")}}
  if(GATE.mode!=="local"&&ACCD.cfg)applyCfg(ACCD.cfg);
  migrateAccess();S.brand.links=S.brand.links||{};
- if(!GATE.owner){S.me=GATE.role;S.meU=GATE.name}else if(GATE.mode==="owner"){accMergeUsers();cfgPush()}
+ if(!GATE.owner){S.me=GATE.role;S.meU=GATE.name}else if(GATE.mode==="owner"){accMergeUsers()}
+ CANWRITE=!!GATE.owner;MYNAME=GATE.name||(GATE.owner?((S.users&&S.users[0]&&S.users[0].name)||"Admin"):(S.me||"User"));
+ if(isAdm()&&!GATE.owner&&ADB){try{await ADB.doc("shared/_probe").set({by:(GATE.name||""),at:new Date().toISOString()});CANWRITE=true}catch(e){CANWRITE=false}}
+ if(GATE.owner&&GATE.mode==="owner")cfgPush();
+ setTimeout(()=>{if(isAdm())logAct("opened the app")},3000);
  try{const fe=document.getElementById("hsefeed");if(fe&&fe.textContent.length>50&&(!hasFeed()||(S.feed.exportedAt||"")<(fe.dataset.at||"9"))){const j=await gzJson("hsefeed");if(j&&(!hasFeed()||(S.feed.exportedAt||"")<(j.exportedAt||""))){const f={};for(const k of ["qeReports","qeItems","comms","observations","activity"])f[k]=(j[k]||[]).filter(r=>k==="activity"||r.id);f.exportedAt=j.exportedAt;f.range=j.range;S.feed=f;save()}}}catch(e){}
  try{TRD=await gzJson("hsetrain")}catch(e){TRD=null}
  try{QER=await gzJson("hseqereg")}catch(e){QER=null}
