@@ -2206,11 +2206,11 @@ function fbSignInScreen(msg){document.getElementById("preload")?.remove();docume
  document.getElementById("fbGo").onclick=async()=>{const m=document.getElementById("fbMsg");m.style.color="#1739a6";m.textContent="Opening Google sign-in…";const p=new FBA.Google();p.setCustomParameters({prompt:"select_account"});
   try{const r=await FBA.auth.signInWithPopup(p);if(r&&r.user){m.textContent="Signed in. Opening HSE Suite…";location.reload();return}}
   catch(e){const c=(e&&e.code)||"";m.style.color="#b91c1c";
-   if(/popup-blocked|operation-not-supported|cancelled-popup/.test(c)){m.textContent="Opening full-page Google sign-in…";try{await FBA.auth.signInWithRedirect(p)}catch(e2){m.textContent="Sign-in could not start. Allow pop-ups for this site in Chrome and try again."}return}
    if(/popup-closed/.test(c)){m.textContent="Sign-in window was closed before finishing. Tap the button again and pick your Google account.";return}
    if(/network/.test(c)){m.textContent="No internet connection. Check your connection and try again.";return}
    if(/unauthorized-domain/.test(c)){m.textContent="This website is not allowed in Firebase yet (Authorised domains).";return}
-   m.textContent="Sign-in did not complete ("+(c||"error")+"). Try again."}}}
+   /* any other failure (Edge tracking prevention gives auth/internal-error): switch to full-page sign-in, which Edge allows */
+   m.textContent="Switching to full-page Google sign-in…";try{await FBA.auth.signInWithRedirect(p)}catch(e2){m.textContent="Sign-in could not start ("+(c||"error")+"). Allow pop-ups and third-party cookies for this site, then try again."}}}}
 async function fbGate(){try{FBA=await fbLoad()}catch(e){return{ok:false,why:"timeout"}}
  let ru=null;try{const rr=FBA.auth.getRedirectResult?await FBA.auth.getRedirectResult():null;ru=rr&&rr.user||null}catch(e){}
  const u=ru||FBA.auth.currentUser||await new Promise(ok=>{let done=false;const t=setTimeout(()=>{if(!done){done=true;ok(null)}},12000);FBA.auth.onAuthStateChanged(x=>{if(!done){done=true;clearTimeout(t);ok(x)}})});
