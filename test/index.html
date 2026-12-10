@@ -584,7 +584,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MODULES=[["dashboard","Dashboard"],["incidents","Incident & Near Miss"],["actions","Action Tracker"],["inspections","Inspections"],["team","HSE Team Performance"],["training","Training Matrix"],["tbt","Toolbox Talks"],["ptw","Permit to Work"],["audits","Audits"],["env","Environment"],["objectives","Objectives & KPIs"],["reports","Reports"],["records","Records (Excel data)"],["kpidata","KPI data"],["settings","Settings"]];
 const LEVELS=["none","view","edit","approve"];
-const APP_VER="1.2.2";
+const APP_VER="1.2.3";
 const ROLES=["Admin","HSE Manager","Safety Officer","Viewer"];
 const STATUSES=["Reported","Under Investigation","Pending Closure","Closed"];
 const TYPE_COL={"Near Miss":"#2563eb","First Aid":"#16a34a","Medical Treatment":"#f59e0b","Restricted Work":"#eab308","Lost Time Injury":"#dc2626","Property Damage":"#7c3aed","Environmental":"#0d9488","Vehicle":"#ec4899"};
@@ -2261,6 +2261,9 @@ async function gateCheck(){if(PLAT==="firebase")return fbGate();if(PLAT!=="claud
 function noAccess(g){const msg=g.why==="timeout"?"Could not confirm your access. Check your connection and open the page again.":g.why==="signin"?"Please sign in to Claude to open HSE Suite.":"No access – ask the HSE Coordinator";
  document.body.innerHTML=`<div style="position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#5aa7e8 0%,#a9d4f5 55%,#eaf6ff 100%);font-family:system-ui,-apple-system,Segoe UI,sans-serif;padding:20px"><div style="background:#fff;border-radius:18px;padding:28px 26px;max-width:420px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.15)"><img src="${LOGO_TC}" alt="DOPET" style="width:150px"><div style="font-size:2.2rem;margin-top:10px">🔒</div><h1 style="font-size:1.25rem;color:#0b2a4a;margin:6px 0 8px">${esc(msg)}</h1><p style="color:#475569;font-size:.9rem;margin:0">${g.why==="none"?`HSE Suite is open only to the DOPET HSE team.${g.name?` You are signed in as <b>${esc(g.name)}</b>.`:""} Ask Raj Kumar (HSE Coordinator) to add you.`:""}</p>${PLAT==="firebase"?`<button id="fbOther" style="margin-top:14px;padding:9px 16px;border-radius:10px;border:1.5px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer">Use another Google account</button>`:""}</div></div>`;const o=document.getElementById("fbOther");if(o)o.onclick=()=>fbSignOut()}
 function applyCfg(c){if(!c)return;for(const k of CFG_KEYS)if(c[k]!==undefined)S[k]=c[k]}
+async function accPushNow(){if(!isAdm()||!CANWRITE||!ADB)return;try{let live=null;try{const sdoc=await ADB.doc("suite/config").get();live=sdoc.exists?sdoc.data():null}catch(e){}
+  const c=live?JSON.parse(JSON.stringify(live)):{};for(const k of CFG_KEYS)if(S[k]!==undefined)c[k]=S[k];
+  await ADB.doc("suite/config").set(c);ACCD.cfg=c;cfgLast=JSON.stringify(c)}catch(e){toast("Could not save access — check your connection and try again")}}
 let cfgLast="";function cfgPush(){if(!isAdm()||!CANWRITE||!ADB)return;const c={};for(const k of CFG_KEYS)if(S[k]!==undefined)c[k]=S[k];let j=JSON.stringify(c);if(j.length>600000){const h=JSON.parse(j);if(h.heroStyle&&String(h.heroStyle.bg||"").startsWith("data:"))h.heroStyle={...h.heroStyle,bg:"sky"};for(const r in h.heads||{})if(h.heads[r].st&&String(h.heads[r].st.bg||"").startsWith("data:"))h.heads[r].st={...h.heads[r].st,bg:"sky"};j=JSON.stringify(h)}
  if(j===cfgLast)return;cfgLast=j;ADB.doc("suite/config").set({...JSON.parse(j),updatedAt:new Date().toISOString()}).catch(()=>{cfgLast=""})}
 function accMergeUsers(){const add=(name,role)=>{if(!name||!role)return;const k=nameKey(name);if(!S.users.some(u=>nameKey(u.name)===k))S.users.push({name,email:"",role})};
@@ -2782,7 +2785,7 @@ document.addEventListener("change",async e=>{if(e.target.id==="trFile"&&e.target
  else if(t.dataset.rcf){rcSetDraft(t.dataset.k,{[t.dataset.rcf]:t.value.trim()});if(t.dataset.rcf==="shift")route();else{const c=t.closest(".rc");if(c){c.className="rc edited";const em=c.querySelector(".rcst");if(em)em.textContent="Changed"}}}
  else if(t.id==="fP"){F.per=t.value;route()}else if(t.id==="hsUp"&&t.files[0]){try{const u=await compress(t.files[0],1600,.78);$("#hsBg").value=u;const lb=t.closest(".hsb");document.querySelectorAll(".hsb").forEach(b=>b.classList.remove("on"));lb.classList.add("on");lb.style.backgroundImage=`url(${u})`;lb.querySelector("span").textContent="Your image";if($("#hsSh").value==="rgba(0,0,0,0)")$("#hsSh").value="rgba(0,0,0,.35)";$("#hsC1").value="#7cfc9a";$("#hsC2").value="#ffffff";$("#hsS1").value="#ffffff";$("#hsS2").value="#ffd54a"}catch{toast("That image could not be read")}}else if(t.id==="offAuto"){if(!isAdm())return;S.offSync=t.checked;save();toast(t.checked?"Auto-match on":"Auto-match off")}else if(t.id==="pvY"){PV.y=+t.value;route()}else if(t.id==="pvM"){PV.m=+t.value;route()}else if(t.id==="kdY"){KD.y=+t.value;KD.hl="";route()}
  else if(t.id==="rgM"){RV[REGNAME].m=t.value;RV[REGNAME].p=0;route()}else if(t.dataset.rgf){RV[REGNAME].f[t.dataset.rgf]=t.value;RV[REGNAME].p=0;route()}
- else if(t.dataset.acc){if(!isAdm())return;const [r,m]=t.dataset.acc.split("|");S.access[r]=S.access[r]||{};S.access[r][m]=t.value;save();toast(`${r}: access updated`)}
+ else if(t.dataset.acc){if(!isAdm())return;const [r,m]=t.dataset.acc.split("|");S.access[r]=S.access[r]||{};S.access[r][m]=t.value;save();accPushNow();toast(`${r}: access updated`)}
  else if(t.id==="iFile"){for(const f of t.files){if(pending.length>=4){toast("Up to 4 photos per record");break}try{pending.push(await compress(f,640,.55))}catch{toast(f.name+" could not be read")}}t.value="";thumbs()}
  else if(t.id==="abImg"&&t.files[0]){if(!isAdm())return;try{S.brand.appBg={...abRead(),type:"image",img:await compress(t.files[0],1600,.7)};if(S.brand.appBg.fade==null)S.brand.appBg.fade=40;applyAppBg();openSheet(appBgEditor())}catch{toast("That image could not be read")}}
  else if(t.id==="abC"||t.id==="abG1"||t.id==="abG2"||t.id==="abAn"){S.brand.appBg=abRead();applyAppBg()}
@@ -2817,7 +2820,7 @@ async function boot(){
  try{const vf=document.getElementById("verFoot");if(vf)vf.textContent="© 2026 Raj Kumar Eakambram · HSE Suite · Version "+APP_VER}catch(e){}
  CANWRITE=!!GATE.owner;MYNAME=GATE.name||(GATE.owner?((S.users&&S.users[0]&&S.users[0].name)||"Admin"):(S.me||"User"));
  if(isAdm()&&!GATE.owner&&ADB){try{await ADB.doc("shared/_probe").set({by:(GATE.name||""),at:new Date().toISOString()});CANWRITE=true}catch(e){CANWRITE=false}}
- if(GATE.owner&&GATE.mode==="owner")cfgPush();
+ if(GATE.owner&&GATE.mode==="owner"&&!ACCD.cfg)cfgPush();/* seed once; do not overwrite saved settings on reload */
  setTimeout(()=>{if(isAdm())logAct("opened the app")},3000);
  try{const fe=document.getElementById("hsefeed");if(fe&&fe.textContent.length>50&&(!hasFeed()||(S.feed.exportedAt||"")<(fe.dataset.at||"9"))){const j=await gzJson("hsefeed");if(j&&(!hasFeed()||(S.feed.exportedAt||"")<(j.exportedAt||""))){const f={};for(const k of ["qeReports","qeItems","comms","observations","activity"])f[k]=(j[k]||[]).filter(r=>k==="activity"||r.id);f.exportedAt=j.exportedAt;f.range=j.range;S.feed=f;save()}}}catch(e){}
  try{TRD=await gzJson("hsetrain")}catch(e){TRD=null}
