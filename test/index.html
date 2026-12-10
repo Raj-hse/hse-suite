@@ -584,7 +584,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MODULES=[["dashboard","Dashboard"],["incidents","Incident & Near Miss"],["actions","Action Tracker"],["inspections","Inspections"],["team","HSE Team Performance"],["training","Training Matrix"],["tbt","Toolbox Talks"],["ptw","Permit to Work"],["audits","Audits"],["env","Environment"],["objectives","Objectives & KPIs"],["reports","Reports"],["records","Records (Excel data)"],["kpidata","KPI data"],["settings","Settings"]];
 const LEVELS=["none","view","edit","approve"];
-const APP_VER="1.2.1";
+const APP_VER="1.2.2";
 const ROLES=["Admin","HSE Manager","Safety Officer","Viewer"];
 const STATUSES=["Reported","Under Investigation","Pending Closure","Closed"];
 const TYPE_COL={"Near Miss":"#2563eb","First Aid":"#16a34a","Medical Treatment":"#f59e0b","Restricted Work":"#eab308","Lost Time Injury":"#dc2626","Property Damage":"#7c3aed","Environmental":"#0d9488","Vehicle":"#ec4899"};
@@ -2370,9 +2370,13 @@ function lockLinks(){document.querySelectorAll("#main [data-act]").forEach(el=>{
 const ACC_PAGES=()=>[...MODULES.filter(m=>m[0]!=="records"),["nearmiss","Near Miss"],["rec-obs","Observation records"],["rec-insp","Inspection records"],["rollcall","Daily roll call"],["rec-att","Attendance log"],["feed","Observations app data"],["dopetdash","DOPET Mgmt Dashboard"],["qedash","QatarEnergy Dashboard"]].map(([k,l])=>[k,PAGE_NAME[k]&&k!=="incidents"?PAGE_NAME[k]:l]);
 const accVal=(r,k)=>{const A=S.access[r]||{};return A[k]||(ACC_PAR[k]?accVal(r,ACC_PAR[k]):ACC_OPT_DEF[k]?ACC_OPT_DEF[k][r]||"none":"none")};
 function accPanel(){if(!isAdm())return `<div class="panel" style="grid-column:1/-1"><div class="ph"><h2>Access</h2></div><p class="note">Only the Admin can change access.</p></div>`;
- const sel=(r,k,opt)=>`<select data-acc="${r}|${k}" ${r==="Admin"?"disabled":""}>${(opt?[["none","Hidden"],["view","Allowed"]]:LEVELS.map(l=>[l,l])).map(([v,l])=>`<option value="${v}" ${(r==="Admin"?(opt?"view":"approve"):accVal(r,k))===v?"selected":""}>${l}</option>`).join("")}</select>`;
+ const sel=(r,k,opt)=>{
+  if(r==="Admin"||r==="HSE Manager")return `<select disabled title="Admin and HSE Manager always have full access"><option>${opt?"Allowed":"Full"}</option></select>`;
+  const cur=accVal(r,k),on=opt?(cur!=="none"):(LEVELS.indexOf(cur)>=1);
+  const choices=opt?[["view","Allowed"],["none","Hidden"]]:[["view","Shown"],["none","Hidden"]];
+  return `<select data-acc="${r}|${k}">${choices.map(([v,l])=>`<option value="${v}" ${((on?"view":"none")===v)?"selected":""}>${l}</option>`).join("")}</select>`;};
  const people=(S.users||[]).filter(u=>u.role!=="Admin");
- return `<div class="panel" style="grid-column:1/-1"><div class="ph"><div><h2>Access · every page and option</h2><p class="note">Pages: none (hidden) · view · edit · approve. Options: Hidden / Allowed. Admin always has full access. Dashboard sections have their own “who can see” under ✎ Customize dashboard.</p></div></div>
+ return `<div class="panel" style="grid-column:1/-1"><div class="ph"><div><h2>Access · every page and option</h2><p class="note">For each page, choose <b>Shown</b> or <b>Hidden</b> for Safety Officer and Viewer. Admin and HSE Manager always see everything. Dashboard sections have their own “who can see” under ✎ Customize dashboard.</p></div></div>
  <div class="tw mtx accx"><table><thead><tr><th>Page / option</th>${ROLES.map(r=>`<th>${r}</th>`).join("")}</tr></thead><tbody>
  <tr class="rg"><td colspan="${ROLES.length+1}"><b>Pages</b></td></tr>${ACC_PAGES().map(([k,l])=>`<tr style="cursor:default"><td>${esc(l)}${ACC_PAR[k]?` <span class="note">(sub-page)</span>`:""}</td>${ROLES.map(r=>`<td>${sel(r,k)}</td>`).join("")}</tr>`).join("")}
  <tr class="rg"><td colspan="${ROLES.length+1}"><b>Options</b></td></tr>${ACC_OPT.map(([k,l])=>`<tr style="cursor:default"><td>${l}</td>${ROLES.map(r=>`<td>${sel(r,k,1)}</td>`).join("")}</tr>`).join("")}
