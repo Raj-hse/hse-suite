@@ -2249,6 +2249,7 @@ async function gateCheck(){if(PLAT==="firebase")return fbGate();if(PLAT!=="claud
   const [acc,vw,cfg]=await Promise.all([rd("obs_feed/access"),rd("suite/viewers"),rd("suite/config")]);ACCD={acc,vw,cfg};
   if(own)return{ok:true,owner:true,mode:"owner"};
   let id=null,me=null;try{id=await user.id()}catch(e){}try{me=await user.me()}catch(e){}const nk=exactName((me&&me.name)||"");
+  /* match the team member: Claude account id (uid) first, then exact name (trimmed, case-insensitive) */
   const find=L=>{L=Array.isArray(L)?L:[];return L.find(u=>u&&id&&u.uid&&u.uid===id)||L.find(u=>u&&nk&&u.name&&exactName(u.name)===nk)};
   let u=find(vw&&vw.users);if(u)return{ok:true,mode:"viewer",role:ROLES.includes(u.role)&&u.role!=="Admin"?u.role:"Viewer",name:u.name||(me&&me.name)||"Viewer"};
   u=find(acc&&acc.users);const orl=u?roleOfPos(u.position,(cfg&&cfg.otherPos)||"none"):"";if(u&&!orl)return{ok:false,why:"none",name:(me&&me.name)||""};if(u)return{ok:true,mode:"team",role:orl,name:u.name||(me&&me.name)||"Team member",pos:u.position||""};
