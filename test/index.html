@@ -2203,14 +2203,17 @@ function fbSignInScreen(msg){document.getElementById("preload")?.remove();docume
  <button id="fbGo" style="display:none;align-items:center;justify-content:center;gap:10px;width:100%;padding:12px 16px;border-radius:12px;border:1.5px solid #cbd5e1;background:#fff;font:700 1rem system-ui;cursor:pointer;color:#0b2a4a"><svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 38.2 44 33 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Sign in with Google</button>
  <p id="fbMsg" style="color:#b91c1c;font-size:.85rem;min-height:1.2em;margin:12px 0 0">${esc(msg||"")}</p><p style="color:#64748b;font-size:.78rem;margin:8px 0 0">Only the DOPET HSE team can open this app. Use the Google account the HSE Coordinator added.</p></div></div>`;
  document.getElementById("gsiBox").style.display="none";document.getElementById("fbGo").style.display="flex";
- document.getElementById("fbGo").onclick=async()=>{const m=document.getElementById("fbMsg");m.style.color="#1739a6";m.textContent="Opening Google sign-in…";const p=new FBA.Google();p.setCustomParameters({prompt:"select_account"});
+ document.getElementById("fbGo").onclick=async()=>{const m=document.getElementById("fbMsg");m.style.color="#1739a6";const p=new FBA.Google();p.setCustomParameters({prompt:"select_account"});
+  const isEdge=/\bEdg\//.test(navigator.userAgent);
+  const goRedirect=async()=>{m.style.color="#1739a6";m.textContent="Opening full-page Google sign-in…";try{await FBA.auth.signInWithRedirect(p)}catch(e2){m.style.color="#b91c1c";m.textContent="Sign-in could not start. In Edge, click the shield icon in the address bar and turn off “Tracking prevention for this site”, then try again."}};
+  if(isEdge){return goRedirect()}
+  m.textContent="Opening Google sign-in…";
   try{const r=await FBA.auth.signInWithPopup(p);if(r&&r.user){m.textContent="Signed in. Opening HSE Suite…";location.reload();return}}
-  catch(e){const c=(e&&e.code)||"";m.style.color="#b91c1c";
-   if(/popup-closed/.test(c)){m.textContent="Sign-in window was closed before finishing. Tap the button again and pick your Google account.";return}
-   if(/network/.test(c)){m.textContent="No internet connection. Check your connection and try again.";return}
-   if(/unauthorized-domain/.test(c)){m.textContent="This website is not allowed in Firebase yet (Authorised domains).";return}
-   /* any other failure (Edge tracking prevention gives auth/internal-error): switch to full-page sign-in, which Edge allows */
-   m.textContent="Switching to full-page Google sign-in…";try{await FBA.auth.signInWithRedirect(p)}catch(e2){m.textContent="Sign-in could not start ("+(c||"error")+"). Allow pop-ups and third-party cookies for this site, then try again."}}}}
+  catch(e){const c=(e&&e.code)||"";
+   if(/popup-closed/.test(c)){m.style.color="#b91c1c";m.textContent="Sign-in window was closed before finishing. Tap the button again and pick your Google account.";return}
+   if(/unauthorized-domain/.test(c)){m.style.color="#b91c1c";m.textContent="This website is not allowed in Firebase yet (Authorised domains).";return}
+   /* popup blocked / internal-error / network: Edge tracking prevention usually. Switch to full-page sign-in. */
+   return goRedirect()}}}
 async function fbGate(){try{FBA=await fbLoad()}catch(e){return{ok:false,why:"timeout"}}
  let ru=null;try{const rr=FBA.auth.getRedirectResult?await FBA.auth.getRedirectResult():null;ru=rr&&rr.user||null}catch(e){}
  const u=ru||FBA.auth.currentUser||await new Promise(ok=>{let done=false;const t=setTimeout(()=>{if(!done){done=true;ok(null)}},12000);FBA.auth.onAuthStateChanged(x=>{if(!done){done=true;clearTimeout(t);ok(x)}})});
