@@ -84,7 +84,7 @@ textarea{min-height:80px;resize:vertical}
 @media (max-width:700px){.filters{grid-template-columns:1fr 1fr}.filters .btn{grid-column:1/-1}.testbar label{margin-left:0}.hero .proj{margin-left:0;text-align:left}}
 </style>
 <main id="main"></main>
-<footer class="note" style="text-align:center;padding:0 16px 28px;font-family:var(--fm);font-size:.7rem">© 2026 Raj Kumar Eakambram · HSE Suite · Version 1.0</footer>
+<footer id="verFoot" class="note" style="text-align:center;padding:0 16px 28px;font-family:var(--fm);font-size:.7rem">© 2026 Raj Kumar Eakambram · HSE Suite</footer>
 </div></div>
 
 <style>
@@ -584,6 +584,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MODULES=[["dashboard","Dashboard"],["incidents","Incident & Near Miss"],["actions","Action Tracker"],["inspections","Inspections"],["team","HSE Team Performance"],["training","Training Matrix"],["tbt","Toolbox Talks"],["ptw","Permit to Work"],["audits","Audits"],["env","Environment"],["objectives","Objectives & KPIs"],["reports","Reports"],["records","Records (Excel data)"],["kpidata","KPI data"],["settings","Settings"]];
 const LEVELS=["none","view","edit","approve"];
+const APP_VER="1.2.1";
 const ROLES=["Admin","HSE Manager","Safety Officer","Viewer"];
 const STATUSES=["Reported","Under Investigation","Pending Closure","Closed"];
 const TYPE_COL={"Near Miss":"#2563eb","First Aid":"#16a34a","Medical Treatment":"#f59e0b","Restricted Work":"#eab308","Lost Time Injury":"#dc2626","Property Damage":"#7c3aed","Environmental":"#0d9488","Vehicle":"#ec4899"};
@@ -835,7 +836,7 @@ function renderDashboard(){if(LOCKED)return;clearCharts();
  const conCol={"QatarEnergy":"#8b1e3f","Contractor HSE":"#f97316","Contractor Staff":"#0d9488","Contractor Worker":"#2563eb"};
  const sevCol={"High":"#dc2626","Medium":"#f59e0b","Low":"#16a34a","N/A":"#94a3b8"};
  $("#main").innerHTML=testbar()+`
- <div class="panel ovp ${DV.ov||DV.edit?"open":""}"><button class="ovh" data-act="ovTog" aria-expanded="${!!(DV.ov||DV.edit)}"><span class="ove">📅</span><span class="ovt">Dashboard overview</span><span class="ovc b">${F.year}</span><span class="ovc g">${MON[+F.month-1]}</span><span class="ovc p">${F.per==="ytd"?"Year to date":"Selected month"}</span><span class="ovn">data as of ${fmt((S.dataSource||{}).extracted||TODAY)}</span><i>${DV.ov||DV.edit?"▲":"▼"}</i></button>
+ <div class="panel ovp ${DV.ov||DV.edit?"open":""}"><button class="ovh" data-act="ovTog" aria-expanded="${!!(DV.ov||DV.edit)}"><span class="ove">📅</span><span class="ovt">Dashboard overview</span><span class="ovc b">${F.year}</span><span class="ovc g">${MON[+F.month-1]}</span><span class="ovc p">${F.per==="ytd"?"Year to date":"Selected month"}</span><span class="ovc" title="App version — check this matches the latest release" style="background:#0b2a4a;color:#fff">v${APP_VER}</span><span class="ovn">data as of ${fmt((S.dataSource||{}).extracted||TODAY)}</span><i>${DV.ov||DV.edit?"▲":"▼"}</i></button>
  <div class="ovb"><div class="filters f3">${sel("fY","Year",ys.map(v=>[v,v]),F.year)}${sel("fM","Month",MON.map((x,i)=>[i+1,x]),F.month)}${sel("fP","Period",[["m","Selected month"],["ytd","Year to date"]],F.per)}<button class="btn" data-act="resetF">Latest month</button></div>${isAdm()&&!DV.edit?`<div class="btns"><button class="btn sm" data-act="dvEdit">✎ Customize dashboard</button><button class="btn sm" data-act="abEdit">App background</button></div>`:""}${dashCustomBar()}</div></div>
  ${chkSection()}
  ${mhBand(y,m)}
@@ -2809,6 +2810,7 @@ async function boot(){
  if(GATE.mode!=="local"&&ACCD.cfg)applyCfg(ACCD.cfg);
  migrateAccess();S.brand.links=S.brand.links||{};
  if(!GATE.owner){S.me=GATE.role;S.meU=GATE.name}else if(GATE.mode==="owner"){accMergeUsers()}
+ try{const vf=document.getElementById("verFoot");if(vf)vf.textContent="© 2026 Raj Kumar Eakambram · HSE Suite · Version "+APP_VER}catch(e){}
  CANWRITE=!!GATE.owner;MYNAME=GATE.name||(GATE.owner?((S.users&&S.users[0]&&S.users[0].name)||"Admin"):(S.me||"User"));
  if(isAdm()&&!GATE.owner&&ADB){try{await ADB.doc("shared/_probe").set({by:(GATE.name||""),at:new Date().toISOString()});CANWRITE=true}catch(e){CANWRITE=false}}
  if(GATE.owner&&GATE.mode==="owner")cfgPush();
