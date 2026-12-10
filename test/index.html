@@ -2175,9 +2175,11 @@ function fbSignInScreen(msg){document.getElementById("preload")?.remove();docume
  <p id="fbMsg" style="color:#b91c1c;font-size:.85rem;min-height:1.2em;margin:12px 0 0">${esc(msg||"")}</p><button id="fbAlt" style="display:none;margin-top:6px;background:none;border:0;color:#1739a6;font-size:.8rem;text-decoration:underline;cursor:pointer">Trouble signing in? Use the other sign-in window</button><p style="color:#64748b;font-size:.78rem;margin:8px 0 0">Only the DOPET HSE team can open this app. Use the Google account the HSE Coordinator added.</p></div></div>`;
  const showPopupBtn=()=>{document.getElementById("gsiBox").style.display="none";document.getElementById("fbGo").style.display="flex"};
  document.getElementById("fbAlt").onclick=showPopupBtn;
- (async()=>{try{await loadJs("https://accounts.google.com/gsi/client",()=>window.google&&google.accounts&&google.accounts.id);
+ /* PC: Chrome's one-step Google button can stop with "Request canceled", so PCs use the normal Google sign-in window */
+ const isPC=!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)&&!(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+ if(isPC){showPopupBtn()}else (async()=>{try{await loadJs("https://accounts.google.com/gsi/client",()=>window.google&&google.accounts&&google.accounts.id);
    google.accounts.id.initialize({client_id:GSI_CLIENT,auto_select:false,cancel_on_tap_outside:true,callback:async r=>{const m=document.getElementById("fbMsg");m.style.color="#1739a6";m.textContent="Signing in…";
-    try{const cred=(window.firebase&&firebase.auth&&firebase.auth.GoogleAuthProvider?firebase.auth.GoogleAuthProvider:FBA.Google).credential(r.credential);await FBA.auth.signInWithCredential(cred);m.textContent="Signed in. Opening HSE Suite…";location.reload()}
+    try{const cred=(window.firebase&&firebase.auth&&firebase.auth.GoogleAuthProvider?firebase.auth.GoogleAuthProvider:FBA.Google).credential(r.credential);await FBA.auth.signInWithCredential(cred);m.textContent="Signed in. Opening HSE Suite…";setTimeout(()=>location.reload(),400)}
     catch(e){m.style.color="#b91c1c";m.textContent="Sign-in did not complete ("+((e&&e.code)||"error")+"). Try again, or use the other sign-in window below.";document.getElementById("fbAlt").style.display="inline"}}});
    const w=Math.min(320,document.getElementById("gsiBox").clientWidth||300);google.accounts.id.renderButton(document.getElementById("gsiBox"),{theme:"outline",size:"large",text:"signin_with",shape:"pill",width:w,logo_alignment:"center"});
    document.getElementById("fbAlt").style.display="inline"}catch(e){showPopupBtn()}})();
